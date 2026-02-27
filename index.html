@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>我的工作台</title>
+
+<style>
+*{
+  margin:0;
+  padding:0;
+  box-sizing:border-box;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  user-select:none;
+}
+
+body{
+  background:#faf7f2;
+  height:100vh;
+  overflow:hidden;
+}
+
+.canvas{
+  position:relative;
+  width:100%;
+  height:100vh;
+  overflow:auto;
+}
+
+.card{
+  position:absolute;
+  width:200px;
+  min-height:150px;
+  border-radius:20px;
+  box-shadow:0 15px 30px -10px rgba(0,0,0,.15);
+  padding:18px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  text-align:center;
+  cursor:grab;
+  transition:.15s;
+}
+
+.card.dragging{
+  opacity:.9;
+  transform:scale(1.03);
+  z-index:9999;
+  transition:none;
+}
+
+.card-name{
+  margin-top:12px;
+  font-size:15px;
+  font-weight:500;
+  word-break:break-word;
+}
+
+.add-bar{
+  position:fixed;
+  bottom:20px;
+  left:50%;
+  transform:translateX(-50%);
+  display:flex;
+  gap:8px;
+  width:90%;
+  max-width:500px;
+}
+
+.add-bar input{
+  flex:1;
+  padding:12px 16px;
+  border-radius:40px;
+  border:none;
+  outline:none;
+  background:white;
+  font-size:16px;
+}
+
+.add-bar button{
+  padding:0 20px;
+  border-radius:40px;
+  border:none;
+  background:#e4dbd2;
+  font-size:16px;
+  cursor:pointer;
+}
+</style>
+</head>
+
+<body>
+<div class="canvas" id="canvas"></div>
+
+<div class="add-bar">
+  <input id="input" placeholder="网址或搜索词">
+  <button id="addBtn">➕</button>
+</div>
+
+<script>
+const canvas = document.getElementById("canvas");
+const input = document.getElementById("input");
+const addBtn = document.getElementById("addBtn");
+
+let state = [];
+
+function save(){
+  localStorage.setItem("deskData", JSON.stringify(state));
+}
+
+function load(){
+  const data = JSON.parse(localStorage.getItem("deskData"));
+  if(data){
+    state = data;
+    state.forEach(renderCard);
+  }else{
+    addCard("哔哩哔哩","https://www.bilibili.com",80,80);
+    addCard("DeepSeek","https://chat.deepseek.com",300,120);
+  }
+}
+
+function generateColor(str){
+  let hash=0;
+  for(let i=0;i<str.length;i++){
+    hash=str.charCodeAt(i)+((hash<<5)-hash);
+  }
+  return `hsl(${Math.abs(hash)%360},30%,85%)`;
+}
+
+function renderCard(data){
+  const card = document.createElement("div");
+  card.className="card";
+  card.style.left=data.left+"px";
+  card.style.top=data.top+"px";
+  card.style.background=generateColor(data.url);
+  card.dataset.id=data.id;
+
+  const name=document.createElement("div");
+  name.className="card-name";
+  name.textContent=data.name;
+  card.appendChild(name);
+
+  canvas.appendChild(card);
+
+  bindDrag(card,data);
+  bindEdit(name,data);
+  bindDelete(card,data);
+}
+
+function addCard(name,url,left=100,top=100){
+  const data={
+    id:Date.now().toString(),
+    name,
+    url,
+    left,
+    top
+  };
+  state.push(data);
+  renderCard(data);
+  save();
+}
+
+function bindDrag(card,data){
+  let startX,startY,initLeft,initTop,isDrag=false;
+
+  function getPos(e){
+    const p=e.touches?e.touches[0]:e;
+    return {x:p.clientX,y:p.clientY};
+  }
+
+  function start(e){
+    e.preventDefault();
+    const p=getPos(e);
+    startX=p.x;
+    startY=p.y;
+    initLeft=data.left;
+    initTop=data.top;
+    isDrag=false;
+    card.classList.add("dragging");
+
+    document.addEventListener("mousemove",move);
+    document.addEventListener("mouseup",end);
+    document.addEventListener("touchmove",move,{passive:false});
+    document.addEventListener("touchend",end);
+  }
+
+  function move(e){
+    e.preventDefault();
+    const p=getPos(e);
+    const dx=p.x-startX;
+    const dy=p.y-startY;
+
+    if(Math.hypot(dx,dy)>3) isDrag=true;
+
+    if(isDrag){
+      const maxLeft=window.innerWidth-card.offsetWidth;
+      const maxTop=window.innerHeight-card.offsetHeight;
+
+      data.left=Math.max(0,Math.min(initLeft+dx,maxLeft));
+      data.top=Math.max(0,Math.min(initTop+dy,maxTop));
+
+      card.style.left=data.left+"px";
+      card.style.top=data.top+"px";
+    }
+  }
+
+  function end(){
+    document.removeEventListener("mousemove",move);
+    document.removeEventListener("mouseup",end);
+    document.removeEventListener("touchmove",move);
+    document.removeEventListener("touchend",end);
+    card.classList.remove("dragging");
+
+    if(!isDrag){
+      window.open(data.url,"_blank");
+    }else{
+      save();
+    }
+  }
+
+  card.addEventListener("mousedown",start);
+  card.addEventListener("touchstart",start,{passive:false});
+}
+
+function bindEdit(nameEl,data){
+  nameEl.addEventListener("dblclick",()=>{
+    const newName=prompt("修改名称",data.name);
+    if(newName){
+      data.name=newName;
+      nameEl.textContent=newName;
+      save();
+    }
+  });
+}
+
+function bindDelete(card,data){
+  let pressTimer;
+
+  card.addEventListener("touchstart",()=>{
+    pressTimer=setTimeout(()=>{
+      if(confirm("删除这个卡片？")){
+        state=state.filter(i=>i.id!==data.id);
+        card.remove();
+        save();
+      }
+    },600);
+  });
+
+  card.addEventListener("touchend",()=>{
+    clearTimeout(pressTimer);
+  });
+
+  card.addEventListener("contextmenu",(e)=>{
+    e.preventDefault();
+    if(confirm("删除这个卡片？")){
+      state=state.filter(i=>i.id!==data.id);
+      card.remove();
+      save();
+    }
+  });
+}
+
+function handleAdd(){
+  const val=input.value.trim();
+  if(!val) return;
+
+  let url,name;
+
+  if(/\./.test(val)){
+    url=val.startsWith("http")?val:"https://"+val;
+    name=new URL(url).hostname.replace("www.","");
+  }else{
+    url="https://www.baidu.com/s?wd="+encodeURIComponent(val);
+    name="搜索:"+val;
+  }
+
+  addCard(name,url,120,120);
+  input.value="";
+}
+
+addBtn.addEventListener("click",handleAdd);
+input.addEventListener("keypress",(e)=>{
+  if(e.key==="Enter") handleAdd();
+});
+
+load();
+</script>
+</body>
+</html>
