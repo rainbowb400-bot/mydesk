@@ -1,289 +1,305 @@
 <!DOCTYPE html>
 <html lang="zh">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>我的工作台</title>
-
 <style>
-*{
-  margin:0;
-  padding:0;
-  box-sizing:border-box;
-  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-  user-select:none;
-}
-
-body{
-  background:#faf7f2;
-  height:100vh;
-  overflow:hidden;
-}
-
-.canvas{
-  position:relative;
-  width:100%;
-  height:100vh;
-  overflow:auto;
-}
-
-.card{
-  position:absolute;
-  width:200px;
-  min-height:150px;
-  border-radius:20px;
-  box-shadow:0 15px 30px -10px rgba(0,0,0,.15);
-  padding:18px;
-  display:flex;
-  flex-direction:column;
-  align-items:center;
-  justify-content:center;
-  text-align:center;
-  cursor:grab;
-  transition:.15s;
-}
-
-.card.dragging{
-  opacity:.9;
-  transform:scale(1.03);
-  z-index:9999;
-  transition:none;
-}
-
-.card-name{
-  margin-top:12px;
-  font-size:15px;
-  font-weight:500;
-  word-break:break-word;
-}
-
-.add-bar{
-  position:fixed;
-  bottom:20px;
-  left:50%;
-  transform:translateX(-50%);
-  display:flex;
-  gap:8px;
-  width:90%;
-  max-width:500px;
-}
-
-.add-bar input{
-  flex:1;
-  padding:12px 16px;
-  border-radius:40px;
-  border:none;
-  outline:none;
-  background:white;
-  font-size:16px;
-}
-
-.add-bar button{
-  padding:0 20px;
-  border-radius:40px;
-  border:none;
-  background:#e4dbd2;
-  font-size:16px;
-  cursor:pointer;
-}
+  *{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  body{background:#faf7f2;height:100vh;overflow:hidden}
+  .canvas{position:relative;width:100%;height:100vh;overflow:auto;padding:28px 16px 120px}
+  .card{
+    position:absolute;
+    width:200px;
+    min-height:150px;
+    border-radius:20px;
+    box-shadow:0 15px 30px -10px rgba(0,0,0,.12);
+    padding:18px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    cursor:grab;
+    transition:transform .12s,box-shadow .2s;
+  }
+  .card.dragging{transform:scale(1.03);z-index:9999;transition:none}
+  .card-icon{
+    width:64px;height:64px;border-radius:16px;
+    display:flex;align-items:center;justify-content:center;overflow:hidden;
+    box-shadow:inset 0 2px 8px rgba(0,0,0,0.03);
+  }
+  .card-icon img{width:100%;height:100%;object-fit:cover;display:block}
+  .card-name{margin-top:12px;font-size:15px;font-weight:500;color:#222;word-break:break-word}
+  .add-bar{
+    position:fixed;left:50%;transform:translateX(-50%);bottom:16px;
+    width:92%;max-width:700px;display:flex;gap:8px;padding:8px;z-index:6000;
+    background:rgba(255,250,245,0.6);backdrop-filter:blur(8px);border-radius:40px;border:1px solid rgba(200,180,160,0.25)
+  }
+  .add-bar input{flex:1;padding:12px 16px;border-radius:40px;border:none;background:rgba(255,255,255,0.9);outline:none;font-size:16px}
+  .add-bar button{padding:0 18px;border-radius:40px;border:none;background:#e4dbd2;font-size:18px;cursor:pointer}
+  .hint{position:fixed;right:12px;bottom:86px;background:rgba(240,235,225,0.8);padding:6px 12px;border-radius:28px;font-size:12px;color:#6e5f56;z-index:6000;border:1px solid rgba(200,180,160,0.25)}
+  /* reset button */
+  .reset-btn{position:fixed;top:12px;right:12px;padding:8px 10px;border-radius:10px;background:#fff;border:1px solid rgba(0,0,0,0.06);z-index:7000;box-shadow:0 6px 14px rgba(0,0,0,0.04);font-size:13px;cursor:pointer}
+  .reset-btn:active{transform:translateY(1px)}
+  /* 小屏（手机）样式：只显示图标、隐藏名称、缩小卡片 */
+  @media (max-width:480px){
+    .card{
+      width:92px;min-height:92px;padding:12px;border-radius:16px;
+      box-shadow:0 18px 36px -12px rgba(0,0,0,0.12);
+    }
+    .card-icon{width:56px;height:56px;border-radius:12px}
+    .card-name{display:none}
+    .add-bar{bottom:12px;padding:6px}
+    .add-bar input{font-size:14px;padding:10px 12px}
+    .hint{bottom:78px}
+  }
 </style>
 </head>
-
 <body>
-<div class="canvas" id="canvas"></div>
+  <div class="canvas" id="canvas"></div>
 
-<div class="add-bar">
-  <input id="input" placeholder="网址或搜索词">
-  <button id="addBtn">➕</button>
-</div>
+  <button class="reset-btn" id="resetBtn" title="清空本地卡片">清空卡片</button>
+
+  <div class="add-bar">
+    <input id="siteInput" placeholder="网址或搜索词">
+    <button id="addButton">➕</button>
+  </div>
+
+  <div class="hint">长按删除 · 点击打开</div>
 
 <script>
-const canvas = document.getElementById("canvas");
-const input = document.getElementById("input");
-const addBtn = document.getElementById("addBtn");
+(() => {
+  const canvas = document.getElementById('canvas');
+  const siteInput = document.getElementById('siteInput');
+  const addButton = document.getElementById('addButton');
+  const resetBtn = document.getElementById('resetBtn');
 
-let state = [];
+  // ----- 数据状态 -----
+  let state = []; // 存放 {id,name,url,left,top}
 
-function save(){
-  localStorage.setItem("deskData", JSON.stringify(state));
-}
+  // ----- 工具函数 -----
+  function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,6) }
 
-function load(){
-  const data = JSON.parse(localStorage.getItem("deskData"));
-  if(data){
-    state = data;
-    state.forEach(renderCard);
-  }else{
-    addCard("哔哩哔哩","https://www.bilibili.com",80,80);
-    addCard("DeepSeek","https://chat.deepseek.com",300,120);
-  }
-}
-
-function generateColor(str){
-  let hash=0;
-  for(let i=0;i<str.length;i++){
-    hash=str.charCodeAt(i)+((hash<<5)-hash);
-  }
-  return `hsl(${Math.abs(hash)%360},30%,85%)`;
-}
-
-function renderCard(data){
-  const card = document.createElement("div");
-  card.className="card";
-  card.style.left=data.left+"px";
-  card.style.top=data.top+"px";
-  card.style.background=generateColor(data.url);
-  card.dataset.id=data.id;
-
-  const name=document.createElement("div");
-  name.className="card-name";
-  name.textContent=data.name;
-  card.appendChild(name);
-
-  canvas.appendChild(card);
-
-  bindDrag(card,data);
-  bindEdit(name,data);
-  bindDelete(card,data);
-}
-
-function addCard(name,url,left=100,top=100){
-  const data={
-    id:Date.now().toString(),
-    name,
-    url,
-    left,
-    top
-  };
-  state.push(data);
-  renderCard(data);
-  save();
-}
-
-function bindDrag(card,data){
-  let startX,startY,initLeft,initTop,isDrag=false;
-
-  function getPos(e){
-    const p=e.touches?e.touches[0]:e;
-    return {x:p.clientX,y:p.clientY};
-  }
-
-  function start(e){
-    e.preventDefault();
-    const p=getPos(e);
-    startX=p.x;
-    startY=p.y;
-    initLeft=data.left;
-    initTop=data.top;
-    isDrag=false;
-    card.classList.add("dragging");
-
-    document.addEventListener("mousemove",move);
-    document.addEventListener("mouseup",end);
-    document.addEventListener("touchmove",move,{passive:false});
-    document.addEventListener("touchend",end);
-  }
-
-  function move(e){
-    e.preventDefault();
-    const p=getPos(e);
-    const dx=p.x-startX;
-    const dy=p.y-startY;
-
-    if(Math.hypot(dx,dy)>3) isDrag=true;
-
-    if(isDrag){
-      const maxLeft=window.innerWidth-card.offsetWidth;
-      const maxTop=window.innerHeight-card.offsetHeight;
-
-      data.left=Math.max(0,Math.min(initLeft+dx,maxLeft));
-      data.top=Math.max(0,Math.min(initTop+dy,maxTop));
-
-      card.style.left=data.left+"px";
-      card.style.top=data.top+"px";
+  function getFaviconUrl(domain){
+    try{
+      const u = new URL(domain);
+      return `https://www.google.com/s2/favicons?domain=${u.hostname}&sz=128`;
+    }catch{
+      try {
+        const u = new URL('https://' + domain);
+        return `https://www.google.com/s2/favicons?domain=${u.hostname}&sz=128`;
+      } catch {
+        return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`;
+      }
     }
   }
 
-  function end(){
-    document.removeEventListener("mousemove",move);
-    document.removeEventListener("mouseup",end);
-    document.removeEventListener("touchmove",move);
-    document.removeEventListener("touchend",end);
-    card.classList.remove("dragging");
-
-    if(!isDrag){
-      window.open(data.url,"_blank");
-    }else{
-      save();
-    }
+  function generateSoftColor(str){
+    let h=0;
+    for(let i=0;i<str.length;i++){ h = str.charCodeAt(i) + ((h<<5)-h) }
+    const hue = Math.abs(h%360);
+    return `hsl(${hue},28%,88%)`;
   }
 
-  card.addEventListener("mousedown",start);
-  card.addEventListener("touchstart",start,{passive:false});
-}
+  // ----- 持久化 -----
+  function save(){
+    try{ localStorage.setItem('myDeskData', JSON.stringify(state)) }catch(e){ console.warn('save failed', e) }
+  }
 
-function bindEdit(nameEl,data){
-  nameEl.addEventListener("dblclick",()=>{
-    const newName=prompt("修改名称",data.name);
-    if(newName){
-      data.name=newName;
-      nameEl.textContent=newName;
-      save();
+  function load(){
+    try{
+      const raw = localStorage.getItem('myDeskData');
+      if(!raw) return;
+      const data = JSON.parse(raw);
+      if(Array.isArray(data)){
+        state = data;
+        state.forEach(renderCard);
+      }
+    }catch(e){ console.warn('load failed', e) }
+  }
+
+  // ----- 渲染 -----
+  function renderCard(item){
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.dataset.id = item.id;
+    card.style.left = (item.left || 40) + 'px';
+    card.style.top = (item.top || 40) + 'px';
+    card.style.background = item.bg || generateSoftColor(item.url + item.name);
+
+    // icon
+    const iconWrap = document.createElement('div');
+    iconWrap.className = 'card-icon';
+    const img = document.createElement('img');
+    img.src = getFaviconUrl(item.url);
+    img.alt = item.name || '';
+    img.onerror = () => { img.src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="%23999"%3E%3Cpath d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9v-6h2v6zm0-8H9V6h2v2z"/%3E%3C/svg%3E' }
+    iconWrap.appendChild(img);
+    card.appendChild(iconWrap);
+
+    // name
+    const nameDiv = document.createElement('div');
+    nameDiv.className = 'card-name';
+    nameDiv.textContent = item.name || item.url;
+    card.appendChild(nameDiv);
+
+    canvas.appendChild(card);
+
+    bindDrag(card, item);
+    bindDelete(card, item);
+    bindEdit(nameDiv, item);
+  }
+
+  // ----- 创建卡片（不再默认创建任何初始卡） -----
+  function createCard(name, url, left=40, top=40){
+    const item = { id: uid(), name, url, left, top, bg: generateSoftColor(url + name) };
+    state.push(item);
+    renderCard(item);
+    save();
+  }
+
+  // ----- 交互：拖拽 -----
+  function bindDrag(card, data){
+    let startX, startY, initLeft, initTop, dragging=false, moved=false;
+    const threshold = 4;
+
+    function getPos(e){ const p = e.touches ? e.touches[0] : e; return {x:p.clientX, y:p.clientY} }
+
+    function start(e){
+      if(e.type === 'mousedown' && e.button !== 0) return;
+      e.preventDefault();
+      const p = getPos(e);
+      startX = p.x; startY = p.y;
+      initLeft = data.left || parseFloat(card.style.left) || 0;
+      initTop = data.top || parseFloat(card.style.top) || 0;
+      dragging = true; moved = false;
+      card.classList.add('dragging');
+
+      if(e.type === 'mousedown'){
+        document.addEventListener('mousemove', move);
+        document.addEventListener('mouseup', end);
+      } else {
+        document.addEventListener('touchmove', move, {passive:false});
+        document.addEventListener('touchend', end);
+        document.addEventListener('touchcancel', end);
+      }
     }
-  });
-}
 
-function bindDelete(card,data){
-  let pressTimer;
+    function move(e){
+      if(!dragging) return;
+      e.preventDefault();
+      const p = getPos(e);
+      const dx = p.x - startX, dy = p.y - startY;
+      if(!moved && Math.hypot(dx,dy) > threshold) moved = true;
+      if(moved){
+        const maxLeft = Math.max(0, window.innerWidth - card.offsetWidth - 8);
+        const maxTop = Math.max(0, window.innerHeight - card.offsetHeight - 8);
+        data.left = Math.max(0, Math.min(initLeft + dx, maxLeft));
+        data.top = Math.max(0, Math.min(initTop + dy, maxTop));
+        card.style.left = data.left + 'px';
+        card.style.top = data.top + 'px';
+      }
+    }
 
-  card.addEventListener("touchstart",()=>{
-    pressTimer=setTimeout(()=>{
-      if(confirm("删除这个卡片？")){
-        state=state.filter(i=>i.id!==data.id);
+    function end(e){
+      if(e.type === 'mouseup' || e.type === 'touchend' || e.type === 'touchcancel'){
+        document.removeEventListener('mousemove', move);
+        document.removeEventListener('mouseup', end);
+        document.removeEventListener('touchmove', move);
+        document.removeEventListener('touchend', end);
+        document.removeEventListener('touchcancel', end);
+      }
+      card.classList.remove('dragging');
+      if(!moved){
+        // 点击
+        if(data.url) window.open(data.url, '_blank');
+      } else {
+        save();
+      }
+      dragging = false;
+      moved = false;
+    }
+
+    card.addEventListener('mousedown', start);
+    card.addEventListener('touchstart', start, {passive:false});
+    card.addEventListener('dragstart', e => e.preventDefault());
+  }
+
+  // ----- 长按 / 右键删除 -----
+  function bindDelete(card, data){
+    let timer = null;
+    card.addEventListener('touchstart', ()=>{
+      timer = setTimeout(()=>{
+        if(confirm('删除这个卡片？')){
+          state = state.filter(i => i.id !== data.id);
+          card.remove();
+          save();
+        }
+      }, 600);
+    });
+    card.addEventListener('touchend', ()=> clearTimeout(timer));
+    card.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      if(confirm('删除这个卡片？')){
+        state = state.filter(i => i.id !== data.id);
         card.remove();
         save();
       }
-    },600);
-  });
-
-  card.addEventListener("touchend",()=>{
-    clearTimeout(pressTimer);
-  });
-
-  card.addEventListener("contextmenu",(e)=>{
-    e.preventDefault();
-    if(confirm("删除这个卡片？")){
-      state=state.filter(i=>i.id!==data.id);
-      card.remove();
-      save();
-    }
-  });
-}
-
-function handleAdd(){
-  const val=input.value.trim();
-  if(!val) return;
-
-  let url,name;
-
-  if(/\./.test(val)){
-    url=val.startsWith("http")?val:"https://"+val;
-    name=new URL(url).hostname.replace("www.","");
-  }else{
-    url="https://www.baidu.com/s?wd="+encodeURIComponent(val);
-    name="搜索:"+val;
+    });
   }
 
-  addCard(name,url,120,120);
-  input.value="";
-}
+  // ----- 名称编辑 -----
+  function bindEdit(nameEl, data){
+    nameEl.addEventListener('dblclick', ()=>{
+      const v = prompt('修改名称', data.name);
+      if(v !== null){
+        data.name = v;
+        nameEl.textContent = v;
+        save();
+      }
+    });
+  }
 
-addBtn.addEventListener("click",handleAdd);
-input.addEventListener("keypress",(e)=>{
-  if(e.key==="Enter") handleAdd();
-});
+  // ----- 添加卡片（输入框） -----
+  function looksLikeUrl(str){
+    if(/\s/.test(str)) return false;
+    if(/^https?:\/\//i.test(str)) return true;
+    return /\.[a-z]{2,}$/i.test(str) && !str.startsWith('.') && !str.endsWith('.');
+  }
 
-load();
+  function handleAdd(){
+    const val = siteInput.value.trim();
+    if(!val) return;
+    let url,name;
+    if(looksLikeUrl(val)){
+      url = val.startsWith('http') ? val : ('https://' + val);
+      try { name = new URL(url).hostname.replace('www.','') } catch(e) { name = val }
+    } else {
+      url = 'https://www.baidu.com/s?wd=' + encodeURIComponent(val);
+      name = '搜索:' + val;
+    }
+    createCard(name, url, 40 + Math.random()*120, 40 + Math.random()*160);
+    siteInput.value = '';
+  }
+
+  addButton.addEventListener('click', handleAdd);
+  siteInput.addEventListener('keypress', e => { if(e.key === 'Enter') handleAdd() });
+
+  // ----- reset 按钮：清空 localStorage 并刷新页面 -----
+  resetBtn.addEventListener('click', ()=>{
+    if(confirm('清空本地所有卡片？（仅清除此浏览器/设备的本地数据）')){
+      localStorage.removeItem('myDeskData');
+      state = [];
+      // 清空 DOM
+      document.querySelectorAll('.card').forEach(n => n.remove());
+      alert('已清空。若要彻底生效，请刷新页面。');
+    }
+  });
+
+  // ----- 启动加载 -----
+  load(); // 注意：若无数据，不再创建默认卡片
+})();
 </script>
 </body>
 </html>
